@@ -1,0 +1,70 @@
+plugins {
+    id 'fabric-loom' version '1.14-SNAPSHOT'
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.minecraft_version}+build.1:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+tasks.register('generateEggAssets') {
+    doLast {
+        def eggs = [
+            deer: "minecraft:item/horse_spawn_egg",
+            bear: "minecraft:item/polar_bear_spawn_egg",
+            duck: "minecraft:item/chicken_spawn_egg",
+            rooster: "minecraft:item/chicken_spawn_egg",
+            hen: "minecraft:item/chicken_spawn_egg",
+            pigeon: "minecraft:item/parrot_spawn_egg",
+            crow: "minecraft:item/bat_spawn_egg",
+            capybara: "minecraft:item/pig_spawn_egg",
+            magpie: "minecraft:item/parrot_spawn_egg",
+            goose: "minecraft:item/chicken_spawn_egg",
+            domestic_cat: "minecraft:item/cat_spawn_egg",
+            domestic_dog: "minecraft:item/wolf_spawn_egg",
+            hedgehog: "minecraft:item/armadillo_spawn_egg",
+            hare: "minecraft:item/rabbit_spawn_egg"
+        ]
+        def itemsDir = file("${buildDir}/generated/assets/wildnature/items")
+        itemsDir.mkdirs()
+        eggs.each { name, model ->
+            new File(itemsDir, "${name}_spawn_egg.json").text = """{"model":{"type":"minecraft:model","model":"${model}"}}"""
+        }
+    }
+}
+
+sourceSets {
+    main {
+        resources {
+            srcDir "${buildDir}/generated"
+        }
+    }
+}
+
+processResources {
+    dependsOn 'generateEggAssets'
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
