@@ -1,3 +1,7 @@
+import java.awt.Color
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+
 plugins {
     id 'fabric-loom' version '1.14-SNAPSHOT'
     id 'maven-publish'
@@ -17,8 +21,13 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 }
 
+def generatedResourcesDir = layout.buildDirectory.dir("generated/wildnature_resources")
+
 tasks.register('generateEggAssets') {
+    outputs.dir(generatedResourcesDir)
     doLast {
+        def baseDir = generatedResourcesDir.get().asFile
+
         def eggs = [
             deer: "minecraft:item/horse_spawn_egg",
             bear: "minecraft:item/polar_bear_spawn_egg",
@@ -35,24 +44,58 @@ tasks.register('generateEggAssets') {
             hedgehog: "minecraft:item/armadillo_spawn_egg",
             hare: "minecraft:item/rabbit_spawn_egg"
         ]
-        def itemsDir = file("${buildDir}/generated/assets/wildnature/items")
+        def itemsDir = new File(baseDir, "assets/wildnature/items")
         itemsDir.mkdirs()
         eggs.each { name, model ->
             new File(itemsDir, "${name}_spawn_egg.json").text = """{"model":{"type":"minecraft:model","model":"${model}"}}"""
         }
-    }
-}
 
-sourceSets {
-    main {
-        resources {
-            srcDir "${buildDir}/generated"
+        def palettes = [
+            duck:         [0x5C4033, 0x1E6B38, 0xE6A817],
+            rooster:      [0x9E2A2B, 0xD97706, 0xDC2626],
+            hen:          [0xB47B44, 0x8C5828, 0xDC2626],
+            pigeon:       [0x7B8794, 0x52606D, 0x6D28D9],
+            crow:         [0x1F2933, 0x111827, 0x4B5563],
+            magpie:       [0x111827, 0xF9FAFB, 0x1E3A8A],
+            goose:        [0xF3F4F6, 0xD1D5DB, 0xEA580C],
+            capybara:     [0x8D5524, 0x6B3E17, 0x3B2314],
+            hedgehog:     [0x5C4D3C, 0xD6C7B2, 0x292524],
+            hare:         [0x9C8265, 0xC4B097, 0xF3F4F6],
+            deer:         [0xA45A2A, 0x7C3F18, 0xF5EBE0],
+            bear:         [0x4A2E1B, 0x331E10, 0x8C6239],
+            domestic_cat: [0xD97706, 0xFBBF24, 0x1F2937],
+            domestic_dog: [0xC29B61, 0x8C6239, 0x292524]
+        ]
+
+        def texDir = new File(baseDir, "assets/wildnature/textures/entity")
+        texDir.mkdirs()
+        def rng = new Random(42L)
+
+        palettes.each { name, cols ->
+            def img = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB)
+            def mainCol = new Color(cols[0])
+            def secCol = new Color(cols[1])
+            def accCol = new Color(cols[2])
+
+            for (int y = 0; y < 64; y++) {
+                for (int x = 0; x < 64; x++) {
+                    Color base = (y < 16) ? secCol : mainCol
+                    if ((x + y) % 7 == 0) base = accCol
+                    int shift = rng.nextInt(17) - 8
+                    int r = Math.max(0, Math.min(255, base.red + shift))
+                    int g = Math.max(0, Math.min(255, base.green + shift))
+                    int b = Math.max(0, Math.min(255, base.blue + shift))
+                    img.setRGB(x, y, new Color(r, g, b, 255).getRGB())
+                }
+            }
+            ImageIO.write(img, "png", new File(texDir, "${name}.png"))
         }
     }
 }
 
 processResources {
     dependsOn 'generateEggAssets'
+    from(generatedResourcesDir)
     inputs.property "version", project.version
     filesMatching("fabric.mod.json") {
         expand "version": project.version
